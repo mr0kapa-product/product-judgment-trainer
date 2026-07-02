@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Тренажёр продуктового суждения</title>
+
+<!-- Telegram Web App SDK. Без этого скрипта приложение работает как обычная веб-страница —
+     удобно для локальной разработки, но внутри Telegram именно этот SDK даёт доступ
+     к MainButton, теме, вибро-отклику и данным пользователя. -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --ink: #14161f;
+    --ink-2: #1c2030;
+    --ink-3: #262b3d;
+    --paper: #ece3d0;
+    --paper-2: #e2d7bd;
+    --text-light: #f3efe4;
+    --text-dim: #9a9fb5;
+    --text-dark: #201d15;
+    --mustard: #d7a83f;
+    --mustard-dim: #a9863a;
+    --green: #6a9464;
+    --green-dim: #3f5a3c;
+    --red: #bb5142;
+    --red-dim: #7a3830;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--ink);
+    color: var(--text-light);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+  }
+
+  #app {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 20px 18px 100px;
+    min-height: 100vh;
+  }
+
+  /* ---------- header ---------- */
+  .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--mustard);
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 28px;
+    line-height: 1.15;
+    margin: 0 0 8px;
+    color: var(--text-light);
+  }
+  .subtitle {
+    font-size: 14px;
+    color: var(--text-dim);
+    line-height: 1.5;
+    margin: 0 0 22px;
+  }
+
+  /* ---------- progress dots ---------- */
+  .progress {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .dot {
+    height: 5px;
+    flex: 1;
+    min-width: 12px;
+    border-radius: 3px;
+    background: var(--ink-3);
+    transition: background 0.25s ease;
+  }
+  .dot.done-correct { background: var(--green); }
+  .dot.done-wrong { background: var(--red); }
+  .dot.current { background: var(--mustard); }
+
+  .progress-label {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* ---------- question card (paper) ---------- */
+  .card {
+    background: var(--paper);
+    color: var(--text-dark);
+    border-radius: 4px;
+    padding: 22px 20px 20px;
+    position: relative;
+    box-shadow: 0 14px 34px rgba(0,0,0,0.35);
+    border: 1px solid var(--paper-2);
+  }
+
+  .tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 9px;
+    border-radius: 3px;
+    margin-bottom: 14px;
+    color: var(--text-light);
+  }
+  .tag.JUDG { background: #4a4635; }
+  .tag.EMP { background: #3d5240; }
+  .tag.AI { background: #33465a; }
+  .tag.STRAT { background: #5a3f33; }
+  .tag.STORY { background: #4d3a52; }
+
+  .scenario {
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: #4a4636;
+    margin-bottom: 12px;
+    font-style: italic;
+  }
+  .question {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 19px;
+    line-height: 1.35;
+    margin-bottom: 18px;
+    color: var(--text-dark);
+  }
+
+  .options {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .option {
+    text-align: left;
+    background: #f6f0e2;
+    border: 1.5px solid #d9cba9;
+    color: var(--text-dark);
+    border-radius: 6px;
+    padding: 12px 14px;
+    font-size: 14.5px;
+    font-family: 'Inter', sans-serif;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .option:hover:not(:disabled) { border-color: var(--mustard-dim); background: #f2e9d3; }
+  .option:disabled { cursor: default; }
+  .option.correct { background: #dcead7; border-color: var(--green); }
+  .option.wrong { background: #f3d9d3; border-color: var(--red); }
+  .option.faded { opacity: 0.45; }
+
+  /* ---------- verdict stamp ---------- */
+  .verdict {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px dashed #c9bb98;
+    animation: appear 0.25s ease;
+  }
+  @keyframes appear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  .stamp {
+    display: inline-block;
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 5px 14px;
+    border: 2.5px solid currentColor;
+    border-radius: 3px;
+    transform: rotate(-3deg);
+    margin-bottom: 12px;
+  }
+  .stamp.correct { color: var(--green-dim); }
+  .stamp.wrong { color: var(--red-dim); }
+
+  .explanation {
+    font-size: 14px;
+    line-height: 1.6;
+    color: #3a3729;
+  }
+
+  /* ---------- primary button (fallback if not in Telegram) ---------- */
+  .btn-primary {
+    margin-top: 20px;
+    width: 100%;
+    background: var(--mustard);
+    color: #201a08;
+    border: none;
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 15px;
+    font-weight: 700;
+    font-family: 'Inter', sans-serif;
+    cursor: pointer;
+  }
+  .btn-primary:active { opacity: 0.85; }
+
+  /* ---------- results screen ---------- */
+  .result-score {
+    font-family: 'Fraunces', serif;
+    font-size: 52px;
+    font-weight: 700;
+    color: var(--mustard);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .result-verdict {
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text-light);
+    margin-bottom: 24px;
+  }
+  .breakdown-row {
+    margin-bottom: 14px;
+  }
+  .breakdown-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-bottom: 5px;
+  }
+  .breakdown-bar-bg {
+    height: 7px;
+    border-radius: 4px;
+    background: var(--ink-3);
+    overflow: hidden;
+  }
+  .breakdown-bar-fill {
+    height: 100%;
+    background: var(--mustard);
+    border-radius: 4px;
+  }
+
+  .hint {
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 26px;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script>
+/* =========================================================================
+   ДАННЫЕ: 15 кейсов в стиле GoPractice — короткий сценарий + вопрос на суждение.
+   Категории соответствуют скиллам из доклада «Это база»:
+   JUDG = judgment, EMP = customer empathy, AI = AI fluency,
+   STRAT = стратегическое мышление, STORY = storytelling / influence
+   ========================================================================= */
+const QUESTIONS = [
+  {
+    cat: "JUDG",
+    catLabel: "Judgment",
+    scenario: "A/B-тест показал прирост конверсии +4%. p-value 0.049 — на грани значимости, а выборка меньше расчётной. CEO хочет выкатить фичу на 100% сегодня же.",
+    question: "Что делаешь?",
+    options: [
+      "Катим на 100% — тест формально значим",
+      "Продлеваем тест до нужной выборки, решение откладываем",
+      "Отклоняем результат целиком, слишком рискованно",
+      "Катим на 50% пользователей как компромисс"
+    ],
+    correct: 1,
+    explanation: "p-value 0.049 — это граница ложноположительного результата, а недобор выборки увеличивает шанс, что эффект случайный. Решение обратимо (фичу легко откатить), поэтому нет причины спешить — но есть причина не спешить с выводами. Продлить тест дешевле, чем откатывать ошибочный запуск перед всей базой."
+  },
+  {
+    cat: "EMP",
+    catLabel: "Customer empathy",
+    scenario: "8 из 10 респондентов в интервью говорят «фича не нужна». При этом продуктовая аналитика показывает рост использования этой фичи на 20% за месяц.",
+    question: "Как трактуешь противоречие?",
+    options: [
+      "Верю данным, интервью были нерепрезентативны",
+      "Верю интервью, данные могут быть искажены",
+      "Проверяю, совпадает ли сегмент опрошенных с сегментом реальных пользователей фичи",
+      "Беру среднее между двумя сигналами"
+    ],
+    correct: 2,
+    explanation: "Классическая ловушка: опрошенные и реальные пользователи фичи — разные люди. Если интервью проводились с случайной выборкой, а фичу используют конкретный сегмент — противоречия нет, есть ошибка выборки. Прежде чем доверять любому сигналу, нужно проверить, что он вообще про одних и тех же людей."
+  },
+  {
+    cat: "AI",
+    catLabel: "AI fluency",
+    scenario: "Ты попросил ИИ проанализировать 50 отзывов пользователей. Он вернул чёткий отчёт с конкретными цифрами и процентами по темам.",
+    question: "Что делаешь перед тем как вставить эти цифры в презентацию для CEO?",
+    options: [
+      "Ничего, ИИ уверенно сформулировал ответ — значит, всё точно",
+      "Проверяю на выборке отзывов, действительно ли цифры совпадают с реальным текстом",
+      "Прошу ИИ перепроверить самого себя",
+      "Округляю цифры, чтобы выглядело более приблизительно"
+    ],
+    correct: 1,
+    explanation: "ИИ выдаёт уверенный ответ вне зависимости от того, прав он или нет — это его фундаментальное свойство, а не баг конкретной модели. KPMG в 2026 году отозвала целый отчёт, когда выяснилось, что кейсы в нём были AI-галлюцинацией. Проверка выборки — минимум, который отделяет PM с AI fluency от человека, который просто нажимает кнопку."
+  },
+  {
+    cat: "STRAT",
+    catLabel: "Стратегическое мышление",
+    scenario: "Runway компании — 8 месяцев. Команда просит 2 месяца на интеграцию со сторонним сервисом. Revenue она не двигает напрямую, но у конкурента такая интеграция есть.",
+    question: "Как решаешь?",
+    options: [
+      "Делаем — иначе будем выглядеть отстающими",
+      "Отказываем, фокусируем ресурс на revenue-driving задачах",
+      "Делаем урезанную версию за 2 недели силами одного разработчика",
+      "Откладываем решение на квартал без ответа команде"
+    ],
+    correct: 1,
+    explanation: "При runway 8 месяцев каждая неделя разработки — это alternative cost, который считается в месяцах жизни компании, а не в фичах конкурента. «У конкурента есть» — не бизнес-обоснование. Хорошее стратегическое решение всегда объясняется через то, какую метрику оно двигает и почему именно сейчас."
+  },
+  {
+    cat: "STORY",
+    catLabel: "Storytelling / influence",
+    scenario: "Ты собираешься убить фичу, которую CEO лично анонсировал на всех руках две недели назад. Данные однозначно показывают: фича не работает.",
+    question: "Как лучше начать разговор с CEO?",
+    options: [
+      "Сразу показать графики — данные говорят сами за себя",
+      "Начать с признания его видения и контекста запуска, потом показать данные",
+      "Написать письмо вместо личной встречи, чтобы избежать конфликта",
+      "Попросить продукт-дизайнера представить данные вместо тебя"
+    ],
+    correct: 1,
+    explanation: "Прежде чем убедить человека в чём-то через данные, нужно показать, что ты понимаешь его логику и то, почему решение когда-то было правильным. Storytelling — это не украшение фактов, а мост к тому, чтобы человек вообще был готов их услышать. Данные без контекста звучат как обвинение."
+  },
+  {
+    cat: "JUDG",
+    catLabel: "Judgment",
+    scenario: "Ты принимаешь решение, которое легко отменить в течение двух недель без серьёзных потерь (Jeff Bezos называет такие «two-way door»). Данных для полной уверенности пока нет.",
+    question: "Как это должно повлиять на скорость решения?",
+    options: [
+      "Ускорить — обратимость снижает цену ошибки",
+      "Замедлить — надо собрать максимум данных перед любым решением",
+      "Никак не влияет, скорость всегда одинаковая",
+      "Делегировать решение младшему сотруднику, раз оно неважное"
+    ],
+    correct: 0,
+    explanation: "Принцип Безоса: обратимые решения нужно принимать быстро и с меньшим объёмом данных, потому что цена ошибки низкая — можно откатить и попробовать снова. Тратить недели анализа на two-way door решение — это не осторожность, а неправильно откалиброванный risk management."
+  },
+  {
+    cat: "EMP",
+    catLabel: "Customer empathy",
+    scenario: "В интервью пользователь произносит фразу «это неплохо» ровным, безэмоциональным тоном, без единого уточнения.",
+    question: "Как трактуешь этот сигнал?",
+    options: [
+      "Как явно позитивный — человек не жаловался",
+      "Как нейтрально-настороженный сигнал, требующий уточняющих вопросов",
+      "Игнорирую тон, важны только слова",
+      "Как явный и однозначный провал"
+    ],
+    correct: 1,
+    explanation: "Эмпатия — это умение слышать паузы и тон, а не только слова. «Неплохо» без энтузиазма и без единого конкретного примера — классический маркер вежливого равнодушия. ИИ хорошо синтезирует текст отзывов, но не улавливает интонацию и то, что стоит за формально нейтральной фразой — это остаётся зоной человека."
+  },
+  {
+    cat: "AI",
+    catLabel: "AI fluency",
+    scenario: "ИИ сгенерировал черновик PRD за 12 минут с реалистично выглядящими цифрами рынка и объёмом TAM.",
+    question: "Как относишься к этим цифрам рынка?",
+    options: [
+      "Доверяю — они выглядят правдоподобно и детально",
+      "Проверяю происхождение каждой цифры хотя бы по одному независимому источнику",
+      "Это не важно, PRD всё равно черновик",
+      "ИИ не ошибается в числовых данных, только в тексте"
+    ],
+    correct: 1,
+    explanation: "Правдоподобность — не то же самое, что достоверность. Модели уверенно генерируют детализированные, но выдуманные цифры рынка, особенно там, где реальных данных мало. Хотя бы одна сверка с независимым источником — минимальная гигиена перед тем, как цифра попадёт в документ, который увидят стейкхолдеры."
+  },
+  {
+    cat: "STRAT",
+    catLabel: "Стратегическое мышление",
+    scenario: "Новая механика повышает engagement на 12% в моменте. Но качественный фидбек показывает, что она использует манипулятивный паттерн (dark pattern) и вызывает раздражение у части базы.",
+    question: "Как поступаешь?",
+    options: [
+      "Шипим — рост engagement измерим, раздражение — нет",
+      "Пересматриваем механику, ищем способ дать ценность без манипуляции",
+      "Шипим только для новых пользователей, у которых нет привычки",
+      "Ждём квартал и смотрим, пройдёт ли раздражение само"
+    ],
+    correct: 1,
+    explanation: "Краткосрочный рост engagement за счёт доверия — это заём под высокий процент. Trust erosion не виден в недельных метриках, но проявляется в churn через месяцы. Хорошее стратегическое решение считает не только видимую метрику, но и то, что происходит с метриками, которые пока не сдвинулись."
+  },
+  {
+    cat: "JUDG",
+    catLabel: "Judgment",
+    scenario: "Junior PM в твоей команде подготовил спеку с помощью ИИ за 10 минут. На вид всё аккуратно, структурировано и профессионально.",
+    question: "Что входит в твою задачу сейчас как ревьюера?",
+    options: [
+      "Одобрить — выглядит хорошо, тратить время не нужно",
+      "Оценить, какие trade-off'ы и риски junior PM не заметил или не проверил",
+      "Переписать документ полностью самостоятельно",
+      "Передать оценку качества инженеру"
+    ],
+    correct: 1,
+    explanation: "ИИ отлично формирует структуру, но не расставляет приоритеты между конкурирующими интересами и не видит организационный контекст. Работа ревьюера сместилась: раньше проверяли форму и полноту, теперь — какие решения приняты неявно и не проговорены. Evaluation — это новая базовая обязанность, а не опция."
+  },
+  {
+    cat: "STORY",
+    catLabel: "Storytelling / influence",
+    scenario: "Инженеры настаивают на рефакторинге, sales — на новой фиче для крупной сделки. Команда зашла в тупик, обсуждение идёт по кругу третью неделю.",
+    question: "Как выстраиваешь alignment?",
+    options: [
+      "Голосование большинством в общем чате",
+      "Отдельный разговор с каждой стороной о их «почему», затем синтез через общую метрику",
+      "Немедленная эскалация к CEO",
+      "Откладываем решение ещё на месяц, пока не появится ясность"
+    ],
+    correct: 1,
+    explanation: "Конфликт приоритетов редко решается голосованием — оно фиксирует позиции, а не понимание. Разговор о «почему» каждой стороны обычно вскрывает общую метрику (например, надёжность продукта для той же крупной сделки), через которую можно синтезировать решение, устраивающее обе стороны по существу, а не по счёту голосов."
+  },
+  {
+    cat: "AI",
+    catLabel: "AI fluency",
+    scenario: "Команда внедряет AI-агента, который будет автоматически триажить входящий фидбек и предлагать приоритеты в беклоге.",
+    question: "Какой вопрос стоит задать первым, до запуска?",
+    options: [
+      "Сколько это будет стоить в токенах в месяц",
+      "Какие guardrails и approval gates нужны для действий агента",
+      "Какой у агента интерфейс",
+      "Используют ли конкуренты похожего агента"
+    ],
+    correct: 1,
+    explanation: "Governance — то, что определяет: какие данные агент может видеть, какие действия совершать автономно, а какие требуют подтверждения человека, и как аудировать его решения постфактум. Без ответа на этот вопрос до запуска риск непредсказуемых действий агента становится организационной проблемой, а не гипотетической."
+  },
+  {
+    cat: "EMP",
+    catLabel: "Customer empathy",
+    scenario: "В одном сегменте retention снижается второй месяц подряд. При этом NPS в этом же сегменте остаётся высоким — 62.",
+    question: "Как трактуешь это сочетание?",
+    options: [
+      "Данные противоречат друг другу, значит, метрики ненадёжны",
+      "Нет противоречия — нужно искать конкретное препятствие в использовании продукта, а не судить по общей удовлетворённости",
+      "Полагаюсь только на retention, NPS не важен",
+      "Полагаюсь только на NPS, retention могли посчитать неверно"
+    ],
+    correct: 1,
+    explanation: "NPS измеряет общее отношение к продукту, а не барьер к конкретному действию. Люди могут любить продукт (высокий NPS) и всё равно постепенно уходить из-за узкого, но критичного трения — например, в онбординге или в конкретном флоу. Задача — найти это трение, а не выбирать, какой метрике верить больше."
+  },
+  {
+    cat: "STRAT",
+    catLabel: "Стратегическое мышление",
+    scenario: "Ты видишь, что решение можно безболезненно откатить через две недели, если оно не сработает — потери минимальны.",
+    question: "Как это влияет на объём анализа перед принятием решения?",
+    options: [
+      "Нужно провести полный анализ, как для любого решения",
+      "Можно сократить анализ и принять решение быстрее, компенсируя это скоростью итерации после",
+      "Обратимость не имеет значения для качества анализа",
+      "Нужно вообще отказаться от решения, раз есть неопределённость"
+    ],
+    correct: 1,
+    explanation: "Тот же принцип two-way door: если цена ошибки низкая и её легко исправить, глубокий анализ — это не осторожность, а потерянное время. Судить стоит не «сколько мы знаем», а «сколько стоит ошибиться» — и калибровать скорость решения именно под это."
+  },
+  {
+    cat: "JUDG",
+    catLabel: "Judgment",
+    scenario: "Post-launch review, который ты делаешь через неделю после запуска, показывает: решение, принятое тобой, было ошибочным — метрика ушла не туда.",
+    question: "Что делаешь дальше?",
+    options: [
+      "Не афиширую — это может подорвать доверие команды",
+      "Честно документирую, что пошло не так и почему, делюсь с командой",
+      "Ищу, на кого переложить ответственность за данные",
+      "Молча всё исправляю, не меняя процесс принятия решений"
+    ],
+    correct: 1,
+    explanation: "Judgment строится через рефлексию над собственными решениями — как отметил CPO Slack, это «наблюдение за тем, как выглядит great, снова и снова». Честный post-mortem — редкий и дорогой актив: он не только чинит конкретную ошибку, но и накапливается в паттерн, который делает следующее решение точнее. Скрывать ошибку — значит терять именно тот материал, из которого строится суждение."
+  }
+];
+
+/* =========================================================================
+   ЛОГИКА ПРИЛОЖЕНИЯ
+   ========================================================================= */
+
+// Определяем, работаем ли мы внутри Telegram — если да, используем нативный SDK,
+// если нет (например, ты открыл файл в браузере для теста) — просто рисуем свою кнопку.
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+
+if (tg) {
+  tg.ready();     // сообщаем Telegram, что приложение готово
+  tg.expand();    // разворачиваем на весь экран
+  tg.setHeaderColor && tg.setHeaderColor('#14161f'); // цвет верхней плашки под наш дизайн
+  tg.setBackgroundColor && tg.setBackgroundColor('#14161f');
+}
+
+let current = 0;
+let answered = false;
+let results = []; // { correct: bool, cat: string }
+
+const app = document.getElementById('app');
+
+function render() {
+  if (current >= QUESTIONS.length) {
+    renderResults();
+    return;
+  }
+  const q = QUESTIONS[current];
+  answered = false;
+
+  app.innerHTML = `
+    <div class="eyebrow">Тренажёр · «Это база»</div>
+    <h1>Продуктовое суждение</h1>
+    <p class="subtitle">15 кейсов на judgment, эмпатию, AI fluency, стратегию и влияние — в духе разбора реальных ситуаций, не теории.</p>
+
+    <div class="progress-label">
+      <span>Вопрос ${current + 1} из ${QUESTIONS.length}</span>
+      <span>${results.filter(r => r.correct).length} верно</span>
+    </div>
+    <div class="progress">
+      ${QUESTIONS.map((_, i) => {
+        let cls = 'dot';
+        if (i < results.length) cls += results[i].correct ? ' done-correct' : ' done-wrong';
+        else if (i === current) cls += ' current';
+        return `<div class="${cls}"></div>`;
+      }).join('')}
+    </div>
+
+    <div class="card">
+      <span class="tag ${q.cat}">${q.catLabel}</span>
+      <p class="scenario">${q.scenario}</p>
+      <p class="question">${q.question}</p>
+      <div class="options" id="options">
+        ${q.options.map((opt, i) => `<button class="option" data-i="${i}">${opt}</button>`).join('')}
+      </div>
+      <div id="verdictBox"></div>
+    </div>
+
+    ${!tg ? '<button class="btn-primary" id="fallbackNext" style="display:none;">Далее →</button>' : ''}
+
+    <p class="hint">Прогресс не сохраняется — MVP работает в рамках одной сессии.</p>
+  `;
+
+  document.querySelectorAll('.option').forEach(btn => {
+    btn.addEventListener('click', () => selectAnswer(parseInt(btn.dataset.i)));
+  });
+
+  // Настраиваем нативную кнопку Telegram. Именно так в Mini Apps обычно делают
+  // основной call-to-action — она закреплена внизу экрана и стилизуется под тему.
+  if (tg) {
+    tg.MainButton.setText('Выбери вариант ответа');
+    tg.MainButton.color = '#3a3d4d';
+    tg.MainButton.disable();
+    tg.MainButton.show();
+    tg.MainButton.offClick(goNext);
+  }
+}
+
+function selectAnswer(i) {
+  if (answered) return;
+  answered = true;
+
+  const q = QUESTIONS[current];
+  const isCorrect = i === q.correct;
+  results[current] = { correct: isCorrect, cat: q.cat };
+
+  document.querySelectorAll('.option').forEach((btn, idx) => {
+    btn.disabled = true;
+    if (idx === q.correct) btn.classList.add('correct');
+    else if (idx === i) btn.classList.add('wrong');
+    else btn.classList.add('faded');
+  });
+
+  document.getElementById('verdictBox').innerHTML = `
+    <div class="verdict">
+      <div class="stamp ${isCorrect ? 'correct' : 'wrong'}">${isCorrect ? 'Верно' : 'Мимо'}</div>
+      <p class="explanation">${q.explanation}</p>
+    </div>
+  `;
+
+  const isLast = current === QUESTIONS.length - 1;
+
+  if (tg) {
+    tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(isCorrect ? 'success' : 'error');
+    tg.MainButton.setText(isLast ? 'Смотреть результат' : 'Следующий вопрос →');
+    tg.MainButton.color = '#d7a83f';
+    tg.MainButton.enable();
+    tg.MainButton.onClick(goNext);
+  } else {
+    const fb = document.getElementById('fallbackNext');
+    fb.style.display = 'block';
+    fb.textContent = isLast ? 'Смотреть результат' : 'Следующий вопрос →';
+    fb.onclick = goNext;
+  }
+}
+
+function goNext() {
+  current += 1;
+  render();
+}
+
+function renderResults() {
+  const total = QUESTIONS.length;
+  const correctCount = results.filter(r => r.correct).length;
+  const pct = Math.round((correctCount / total) * 100);
+
+  const cats = ["JUDG", "EMP", "AI", "STRAT", "STORY"];
+  const catLabels = { JUDG: "Judgment", EMP: "Customer empathy", AI: "AI fluency", STRAT: "Стратегия", STORY: "Influence" };
+
+  const breakdown = cats.map(cat => {
+    const inCat = results.filter(r => r.cat === cat);
+    const correctInCat = inCat.filter(r => r.correct).length;
+    return { cat, label: catLabels[cat], correct: correctInCat, total: inCat.length };
+  });
+
+  let verdictText;
+  if (pct >= 85) {
+    verdictText = "Сильный результат. Ты уже мыслишь категориями, которые не автоматизируются — обратимость решений, происхождение данных, контекст за метрикой. Это и есть то, что остаётся человеку.";
+  } else if (pct >= 60) {
+    verdictText = "Хорошая база. Часть суждений уже интуитивна, часть ещё формируется через рутину и разборы. Обрати внимание на категории с наименьшим счётом ниже.";
+  } else {
+    verdictText = "Это нормальная стартовая точка — judgment не даётся из коробки, он строится через ставки, ошибки и разборы. Попробуй пересмотреть кейсы, где ошибся, и подумать: какое допущение подвело?";
+  }
+
+  app.innerHTML = `
+    <div class="eyebrow">Результат</div>
+    <div class="result-score">${correctCount}/${total}</div>
+    <p class="result-verdict">${verdictText}</p>
+
+    ${breakdown.map(b => `
+      <div class="breakdown-row">
+        <div class="breakdown-label">
+          <span>${b.label}</span>
+          <span>${b.correct}/${b.total}</span>
+        </div>
+        <div class="breakdown-bar-bg">
+          <div class="breakdown-bar-fill" style="width:${b.total ? (b.correct / b.total) * 100 : 0}%"></div>
+        </div>
+      </div>
+    `).join('')}
+
+    <button class="btn-primary" id="restartBtn">Начать заново</button>
+    <p class="hint">По мотивам доклада «Это база»: judgment как главный скилл продакта в эпоху ИИ.</p>
+  `;
+
+  document.getElementById('restartBtn').addEventListener('click', restart);
+
+  if (tg) {
+    tg.MainButton.setText('Начать заново');
+    tg.MainButton.color = '#d7a83f';
+    tg.MainButton.enable();
+    tg.MainButton.show();
+    tg.MainButton.onClick(restart);
+    tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(pct >= 60 ? 'success' : 'warning');
+  }
+}
+
+function restart() {
+  current = 0;
+  results = [];
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
